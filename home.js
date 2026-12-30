@@ -1,4 +1,3 @@
-
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js";
 
 import {
@@ -13,7 +12,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js";
 
 const firebaseConfig = {
-    apiKey: "YOUR_EXISTING_FIREBASE_API_KEY",
+    apiKey: "AIzaSyCmeHA37L-kwgt6FnrpqrXHvM7IjvsNVRs",
     authDomain: "wazzup-0021.firebaseapp.com",
     projectId: "wazzup-0021",
     storageBucket: "wazzup-0021.firebasestorage.app",
@@ -29,8 +28,6 @@ const usersList = document.getElementById("usersList");
 const userSearch = document.getElementById("userSearch");
 
 let allUsers = [];
-let usersLoaded = false;
-let currentUser = null;
 
 // PHOTO VIEWER
 const photoViewer = document.createElement("div");
@@ -126,7 +123,7 @@ function createAvatar(user) {
     return avatar;
 }
 
-// DISPLAY SEARCH RESULTS
+// DISPLAY USERS
 function displayUsers(users) {
     usersList.replaceChildren();
 
@@ -166,85 +163,51 @@ function displayUsers(users) {
     });
 }
 
-// HIDE USERS INITIALLY
-function showSearchMessage() {
-    usersList.replaceChildren();
-
-    const message = document.createElement("p");
-    message.textContent = "Search for someone on Wazzup...";
-    message.style.cssText = `
-        text-align:center;
-        padding:20px;
-        color:#888;
-    `;
-
-    usersList.appendChild(message);
-}
-
-// LOAD USERS ONLY WHEN SEARCHING
-async function loadUsers() {
-    if (usersLoaded) return;
-
-    const snapshot = await getDocs(collection(db, "users"));
-
-    allUsers = [];
-
-    snapshot.forEach(userDoc => {
-        const data = userDoc.data();
-
-        if (userDoc.id !== currentUser.uid) {
-            allUsers.push({
-                ...data,
-                uid: userDoc.id
-            });
-        }
-    });
-
-    usersLoaded = true;
-}
-
 // SEARCH USERS
-userSearch.addEventListener("input", async () => {
+userSearch.addEventListener("input", () => {
     const searchText = userSearch.value.toLowerCase().trim();
 
-    if (!searchText) {
-        showSearchMessage();
-        return;
-    }
+    const filteredUsers = allUsers.filter(user => {
+        const name = (user.name || "").toLowerCase();
+        const username = (user.username || "").toLowerCase();
 
-    usersList.textContent = "Searching...";
+        return name.includes(searchText) ||
+               username.includes(searchText);
+    });
 
-    try {
-        await loadUsers();
-
-        // Ignore an older search if the input changed during loading
-        if (userSearch.value.toLowerCase().trim() !== searchText) {
-            return;
-        }
-
-        const filteredUsers = allUsers.filter(user => {
-            const name = (user.name || "").toLowerCase();
-            const username = (user.username || "").toLowerCase();
-
-            return name.includes(searchText) ||
-                   username.includes(searchText);
-        });
-
-        displayUsers(filteredUsers);
-
-    } catch (error) {
-        console.error(error);
-        usersList.textContent = "Search failed. Please try again.";
-    }
+    displayUsers(filteredUsers);
 });
 
-// AUTH
-onAuthStateChanged(auth, user => {
+// AUTH AND LOAD USERS
+onAuthStateChanged(auth, async user => {
     if (!user) {
         window.location.href = "index.html";
         return;
     }
 
-    currentUser = user;
-    showSearchMessage();
+    try {
+        usersList.textContent = "Loading users...";
+
+        const snapshot = await getDocs(collection(db, "users"));
+
+        allUsers = [];
+
+        snapshot.forEach(userDoc => {
+            const data = userDoc.data();
+
+            if (userDoc.id !== user.uid) {
+                allUsers.push({
+                    ...data,
+                    uid: userDoc.id
+                });
+            }
+        });
+
+        displayUsers(allUsers);
+
+    } catch (error) {
+        console.error(error);
+        usersList.textContent =
+            "Error loading users: " + error.message;
+    }
 });
